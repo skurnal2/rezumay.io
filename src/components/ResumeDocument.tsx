@@ -168,7 +168,7 @@ export function ResumeDocument({ data, theme }: ResumeDocumentProps) {
 
       {/* Professional Summary */}
       {data.summary && (
-        <section>
+        <section className="resume-section">
           <h2 style={sectionTitleStyle}>Professional Summary</h2>
           <p
             style={{
@@ -185,10 +185,10 @@ export function ResumeDocument({ data, theme }: ResumeDocumentProps) {
 
       {/* Work Experience */}
       {data.experience?.length > 0 && (
-        <section>
+        <section className="resume-section">
           <h2 style={sectionTitleStyle}>Work Experience</h2>
           {data.experience.map((exp, i) => (
-            <div key={i} style={{ marginBottom: "10pt" }}>
+            <div key={i} className="resume-entry" style={{ marginBottom: "10pt" }}>
               <div
                 style={{
                   display: "flex",
@@ -261,10 +261,10 @@ export function ResumeDocument({ data, theme }: ResumeDocumentProps) {
 
       {/* Education */}
       {data.education?.length > 0 && (
-        <section>
+        <section className="resume-section">
           <h2 style={sectionTitleStyle}>Education</h2>
           {data.education.map((edu, i) => (
-            <div key={i} style={{ marginBottom: "6pt" }}>
+            <div key={i} className="resume-entry" style={{ marginBottom: "6pt" }}>
               <div
                 style={{
                   display: "flex",
@@ -326,11 +326,11 @@ export function ResumeDocument({ data, theme }: ResumeDocumentProps) {
 
       {/* Skills */}
       {data.skills?.length > 0 && (
-        <section>
+        <section className="resume-section">
           <h2 style={sectionTitleStyle}>Skills</h2>
           <div style={{ fontSize: "10pt" }}>
             {data.skills.map((cat, i) => (
-              <div key={i} style={{ marginBottom: "4pt", lineHeight: 1.5 }}>
+              <div key={i} className="resume-entry" style={{ marginBottom: "4pt", lineHeight: 1.5 }}>
                 <strong style={{ color: theme.colors.primary }}>{cat.category}:</strong>{" "}
                 <span>{cat.items}</span>
               </div>
@@ -341,11 +341,12 @@ export function ResumeDocument({ data, theme }: ResumeDocumentProps) {
 
       {/* Certifications */}
       {data.certifications?.length > 0 && (
-        <section>
+        <section className="resume-section">
           <h2 style={sectionTitleStyle}>Certifications</h2>
           {data.certifications.map((cert, i) => (
             <div
               key={i}
+              className="resume-entry"
               style={{
                 marginBottom: "4pt",
                 display: "flex",

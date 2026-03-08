@@ -16,12 +16,69 @@ const PADDING_V_PX = 58;
 const PADDING_H_PX = 67;
 const CONTENT_HEIGHT_PX = PAGE_HEIGHT_PX - 2 * PADDING_V_PX;
 
+function computePageBreaks(container: HTMLElement): number[] {
+  const totalHeight = container.scrollHeight;
+  if (totalHeight <= CONTENT_HEIGHT_PX) return [0];
+
+  const containerTop = container.getBoundingClientRect().top;
+  const breakPoints = new Set<number>();
+  breakPoints.add(0);
+
+  const root = container.firstElementChild as HTMLElement;
+  if (!root) return [0];
+
+  for (let i = 0; i < root.children.length; i++) {
+    const child = root.children[i] as HTMLElement;
+    breakPoints.add(child.getBoundingClientRect().top - containerTop);
+  }
+
+  const sections = container.querySelectorAll(".resume-section");
+  sections.forEach((section) => {
+    const entries = section.querySelectorAll(".resume-entry");
+    entries.forEach((entry, idx) => {
+      if (idx === 0) return;
+      breakPoints.add(
+        (entry as HTMLElement).getBoundingClientRect().top - containerTop
+      );
+    });
+  });
+
+  const sorted = [...breakPoints].sort((a, b) => a - b);
+  const pageStarts = [0];
+  let currentStart = 0;
+
+  while (currentStart + CONTENT_HEIGHT_PX < totalHeight) {
+    const pageEnd = currentStart + CONTENT_HEIGHT_PX;
+    let bestBreak = pageEnd;
+
+    for (const bp of sorted) {
+      if (bp <= currentStart) continue;
+      if (bp <= pageEnd) {
+        bestBreak = bp;
+      } else {
+        break;
+      }
+    }
+
+    if (bestBreak <= currentStart) {
+      bestBreak = pageEnd;
+    }
+
+    pageStarts.push(bestBreak);
+    currentStart = bestBreak;
+  }
+
+  return pageStarts;
+}
+
 export function LetterPreview({ children, theme, label }: LetterPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  const [pageCount, setPageCount] = useState(1);
+  const [pageBreaks, setPageBreaks] = useState<number[]>([0]);
   const [contentHtml, setContentHtml] = useState("");
+
+  const pageCount = pageBreaks.length;
 
   const updateScale = useCallback(() => {
     if (containerRef.current) {
@@ -33,9 +90,8 @@ export function LetterPreview({ children, theme, label }: LetterPreviewProps) {
 
   const updateMeasurement = useCallback(() => {
     if (!measureRef.current) return;
-    const height = measureRef.current.scrollHeight;
-    const count = Math.max(1, Math.ceil(height / CONTENT_HEIGHT_PX));
-    setPageCount(count);
+    const breaks = computePageBreaks(measureRef.current);
+    setPageBreaks(breaks);
     setContentHtml(measureRef.current.innerHTML);
   }, []);
 
@@ -79,10 +135,28 @@ export function LetterPreview({ children, theme, label }: LetterPreviewProps) {
     .join("; ");
 
   const openPrintWindow = () => {
-    if (!contentHtml) return;
+    if (!contentHtml || pageBreaks.length === 0) return;
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) return;
+
+    const contentWidth = PAGE_WIDTH_PX - 2 * PADDING_H_PX;
+    const pagesHtml = pageBreaks
+      .map((startY, idx) => {
+        const clipH =
+          idx < pageBreaks.length - 1
+            ? pageBreaks[idx + 1] - startY
+            : CONTENT_HEIGHT_PX;
+        return `<div class="page" style="${accentCSS}">
+        <div style="height: ${clipH}px; overflow: hidden;">
+          <div style="transform: translateY(-${startY}px); width: ${contentWidth}px;">
+            ${contentHtml}
+          </div>
+        </div>
+      </div>`;
+      })
+      .join("\n");
+
     printWindow.document.write(`<!DOCTYPE html>
 <html>
 <head>
@@ -94,14 +168,20 @@ export function LetterPreview({ children, theme, label }: LetterPreviewProps) {
     body { margin: 0; padding: 0; }
     .page {
       width: 8.5in;
-      min-height: 11in;
+      height: 11in;
       padding: 0.6in 0.7in;
-      ${accentCSS}
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+    }
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
     }
   </style>
 </head>
 <body>
-  <div class="page">${contentHtml}</div>
+  ${pagesHtml}
 </body>
 </html>`);
     printWindow.document.close();
@@ -160,37 +240,42 @@ export function LetterPreview({ children, theme, label }: LetterPreviewProps) {
           }}
         >
           {contentHtml &&
-            Array.from({ length: pageCount }).map((_, pageIdx) => (
-              <div
-                key={pageIdx}
-                style={{
-                  width: `${PAGE_WIDTH_PX}px`,
-                  height: `${PAGE_HEIGHT_PX}px`,
-                  padding: PAGE_PADDING,
-                  background: "white",
-                  color: "black",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.18)",
-                  boxSizing: "border-box",
-                  marginBottom: pageIdx < pageCount - 1 ? "24px" : 0,
-                  ...accentStyles,
-                }}
-              >
-                {/* Inner clip div - clips to the content area, not the padding box */}
+            pageBreaks.map((startY, pageIdx) => {
+              const clipH =
+                pageIdx < pageBreaks.length - 1
+                  ? pageBreaks[pageIdx + 1] - startY
+                  : CONTENT_HEIGHT_PX;
+              return (
                 <div
+                  key={pageIdx}
                   style={{
-                    height: `${CONTENT_HEIGHT_PX}px`,
-                    overflow: "hidden",
+                    width: `${PAGE_WIDTH_PX}px`,
+                    height: `${PAGE_HEIGHT_PX}px`,
+                    padding: PAGE_PADDING,
+                    background: "white",
+                    color: "black",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.18)",
+                    boxSizing: "border-box",
+                    marginBottom: pageIdx < pageCount - 1 ? "24px" : 0,
+                    ...accentStyles,
                   }}
                 >
                   <div
                     style={{
-                      transform: `translateY(-${pageIdx * CONTENT_HEIGHT_PX}px)`,
+                      height: `${clipH}px`,
+                      overflow: "hidden",
                     }}
-                    dangerouslySetInnerHTML={{ __html: contentHtml }}
-                  />
+                  >
+                    <div
+                      style={{
+                        transform: `translateY(-${startY}px)`,
+                      }}
+                      dangerouslySetInnerHTML={{ __html: contentHtml }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
         </div>
       </div>
       <p className="text-xs text-muted">
